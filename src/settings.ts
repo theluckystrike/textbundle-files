@@ -66,7 +66,24 @@ export class TextbundleFilesSettingTab extends PluginSettingTab {
 					: 'Free version: import one or more packs or bundles, and export the current note as a TextPack. Pro adds folder import with a report, folder export, and the info.json property for a round trip.',
 			},
 			// The Pro group comes after the settings of the plugin.
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'textbundle-files', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'textbundle-files',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Batch import every .textpack and .textbundle in a vault folder with a summary report',
+							'Export every note in a folder as TextPacks with a report into a new folder',
+							'Round-trip info.json metadata in a note property so other apps keep their keys',
+						],
+					});
+				},
+			},
+			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 
