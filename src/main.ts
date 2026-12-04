@@ -105,6 +105,7 @@ export default class TextbundleFilesPlugin extends Plugin {
 		);
 
 		this.app.workspace.onLayoutReady(() => {
+			if (this.unloaded) return;
 			// After layout ready, so the files that exist at start do not import.
 			this.registerEvent(this.app.vault.on('create', (file) => this.onCreate(file)));
 			this.registerEvent(this.app.vault.on('modify', (file) => this.onModify(file)));
@@ -119,6 +120,8 @@ export default class TextbundleFilesPlugin extends Plugin {
 		this.unloaded = true;
 		for (const path of [...this.refused.keys()]) this.forgetRefused(path);
 		this.modal?.close();
+		this.modal = null;
+		this.pro = null;
 		resetPro();
 	}
 
@@ -228,7 +231,7 @@ export default class TextbundleFilesPlugin extends Plugin {
 	}
 
 	private onCreate(file: TAbstractFile): void {
-		if (!this.settings.autoImport || !(file instanceof TFile) || file.extension.toLowerCase() !== 'textpack') return;
+		if (this.unloaded || !this.settings.autoImport || !(file instanceof TFile) || file.extension.toLowerCase() !== 'textpack') return;
 		if (this.own.delete(file.path) || this.waiting.has(file.path)) return;
 		if (this.settings.written.includes(file.path)) {
 			new Notice(`Skipped ${file.path}: TextBundle Files wrote a pack at this path. To import it, use "${UI.importPack}" in its file menu.`);
@@ -239,7 +242,7 @@ export default class TextbundleFilesPlugin extends Plugin {
 
 	/** A refused pack that changes size (a sync still writes it) gets one more auto import. */
 	onModify(file: TAbstractFile): void {
-		if (!this.settings.autoImport) return;
+		if (this.unloaded || !this.settings.autoImport) return;
 		const entry = this.refused.get(file.path);
 		if (!entry || !(file instanceof TFile) || file.stat.size === entry.size) return;
 		this.forgetRefused(file.path);
@@ -286,8 +289,10 @@ export default class TextbundleFilesPlugin extends Plugin {
 					// A refused pack (bad zip, bomb, unsafe path) gives the same result in 2 s. Only a read error is retried.
 					if (error instanceof PackError) throw error;
 					await wait(RETRY_MS);
+					if (this.unloaded) return null;
 					bundle = await read();
 				}
+				if (this.unloaded) return null;
 				// A pack that this plugin exported (on any device) does not come back as a note.
 				if (exportedByPlugin(bundle.info, bundle.text)) {
 					new Notice(`Skipped ${path}: TextBundle Files exported this pack, and its text did not change. To import it, use "${UI.importPack}" in its file menu.`);

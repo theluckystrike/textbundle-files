@@ -48,6 +48,9 @@ const mb = (bytes: number) => `${Math.ceil(bytes / MB)} MB`;
 
 /** Gives the limit message, or null when the pack is inside the limits. */
 export function checkLimits(packBytes: number, entries: number, unpackedBytes: number): string | null {
+	if (!Number.isFinite(packBytes) || packBytes < 0 || !Number.isFinite(entries) || entries < 0 || !Number.isFinite(unpackedBytes) || unpackedBytes < 0) {
+		return 'The pack has an invalid size or entry count.';
+	}
 	if (packBytes > MAX_PACK_BYTES) return `The pack is ${mb(packBytes)}. The limit is ${mb(MAX_PACK_BYTES)}.`;
 	if (entries > MAX_ENTRIES) return `The pack has ${entries} entries. The limit is ${MAX_ENTRIES} entries.`;
 	if (unpackedBytes > MAX_UNPACKED_BYTES) return `The pack is ${mb(unpackedBytes)} when unpacked. The limit is ${mb(MAX_UNPACKED_BYTES)}.`;
@@ -126,7 +129,8 @@ export function noteName(fileName: string): string {
 
 /** Asset file name in the vault: the last part of its path in assets/, made safe. */
 export function assetName(path: string): string {
-	return safeFileName(path.slice(path.lastIndexOf('/') + 1), 'asset');
+	const normalized = path.replace(/\\/g, '/');
+	return safeFileName(normalized.slice(normalized.lastIndexOf('/') + 1), 'asset');
 }
 
 /** Splits "dir/base.ext" into its parts. A leading dot is part of the base. */
@@ -510,14 +514,16 @@ export function exportLinks(text: string, resolve: (target: string) => string | 
 }
 
 /** The front matter block of a note: its lines and where the body starts. */
-function frontMatter(text: string): { lines: string[]; open: string; close: string; body: string } | null {
-	const open = /^---\r?\n/.exec(text);
+function frontMatter(text: string): { bom: string; lines: string[]; open: string; close: string; body: string } | null {
+	const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+	const src = bom ? text.slice(1) : text;
+	const open = /^---\r?\n/.exec(src);
 	if (!open) return null;
-	const rest = text.slice(open[0].length);
+	const rest = src.slice(open[0].length);
 	const close = /(^|\r?\n)(---|\.\.\.)[ \t]*(\r?\n|$)/.exec(rest);
 	if (!close) return null;
 	const block = rest.slice(0, close.index);
-	return { lines: block === '' ? [] : block.split('\n'), open: open[0], close: close[0].replace(/^\r?\n/, ''), body: rest.slice(close.index + close[0].length) };
+	return { bom, lines: block === '' ? [] : block.split(/\r?\n/), open: open[0], close: close[0].replace(/^\r?\n/, ''), body: rest.slice(close.index + close[0].length) };
 }
 
 /** The lines of the top-level info key in the front matter, in flow or block form, at any position. */
@@ -559,8 +565,9 @@ export function takeInfoProperty(text: string): { text: string; info: Record<str
 		info = null;
 	}
 	const kept = [...fm.lines.slice(0, at.from), ...fm.lines.slice(at.to)];
-	if (kept.every((line) => /^\s*\r?$/.test(line))) return { text: fm.body, info };
-	return { text: `${fm.open}${kept.join('\n')}\n${fm.close}${fm.body}`, info };
+	if (kept.every((line) => /^\s*\r?$/.test(line))) return { text: `${fm.bom}${fm.body}`, info };
+	const eol = fm.open.includes('\r\n') ? '\r\n' : '\n';
+	return { text: `${fm.bom}${fm.open}${kept.join(eol)}${eol}${fm.close}${fm.body}`, info };
 }
 
 /** info.json for an export. Keeps the keys of other apps from a stored info (spec, Cooperating With Other Applications). */

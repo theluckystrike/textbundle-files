@@ -67,7 +67,7 @@ export class ImportModal extends Modal {
 		this.rows = rows;
 		this.draw();
 		try {
-			for (const item of picked.filter((p) => !p.path.includes('/') && isPack(p.path))) {
+			for (const item of picked.filter((p) => !/[/\\]/.test(p.path) && isPack(p.path))) {
 				try {
 					// Check the size before the file is read into memory.
 					const limit = checkLimits(item.file.size, 0, 0);
@@ -77,7 +77,7 @@ export class ImportModal extends Modal {
 					rows.push({ source: item.path, error: error instanceof Error ? error.message : String(error) });
 				}
 			}
-			for (const group of groupBundleFiles(picked.filter((p) => p.path.includes('/')).map((p) => p.path))) {
+			for (const group of groupBundleFiles(picked.filter((p) => /[/\\]/.test(p.path)).map((p) => p.path))) {
 				const source = group.root.split('/').pop() ?? group.root;
 				try {
 					const byPath = new Map(picked.map((p) => [p.path, p.file]));

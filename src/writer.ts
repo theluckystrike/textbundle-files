@@ -174,7 +174,8 @@ export function notesIn(folder: TFolder): TFile[] {
 
 /** "1 attachment", "2 attachments". */
 export function count(n: number, word: string): string {
-	return `${n} ${word}${n === 1 ? '' : 's'}`;
+	const safe = Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+	return `${safe} ${word}${safe === 1 ? '' : 's'}`;
 }
 
 /** One line about an import: attachments, changed links, links to missing assets. */
